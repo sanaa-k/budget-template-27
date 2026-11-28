@@ -6,6 +6,7 @@ import * as vault from '../lib/vault'
 export default function Home() {
   const [phase, setPhase] = useState('loading') // loading | signin | sent | noaccess | app | error | setpass | reckey | unlock | recover
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [who, setWho] = useState('')
@@ -104,6 +105,20 @@ export default function Home() {
     setBusy(false)
   }
 
+  // Purchase links look like /?c=CODE. Remember the code for this tab and take it out of the address bar.
+  useEffect(() => {
+    try {
+      const u = new URL(window.location.href)
+      const c = u.searchParams.get('c')
+      if (c) {
+        sessionStorage.setItem('bt-code', c); setCode(c)
+        u.searchParams.delete('c'); window.history.replaceState(null, '', u.pathname + u.search + u.hash)
+      } else {
+        const k = sessionStorage.getItem('bt-code'); if (k) setCode(k)
+      }
+    } catch {}
+  }, [])
+
   useEffect(() => {
     const sb = supabaseBrowser()
     async function start(session) {
@@ -145,8 +160,10 @@ export default function Home() {
     e.preventDefault()
     setBusy(true); setMsg('')
     try {
-      const r = await fetch('/api/request-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })
+      const r = await fetch('/api/request-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, code }) })
       if (!r.ok) throw new Error('Something went wrong. Try again in a minute.')
+      const j = await r.json().catch(() => ({}))
+      if (j.badCode) throw new Error('That link is out of date. Open the latest link from your purchase, or email sanaakmgmt@gmail.com and I will add you.')
       setPhase('sent')
     } catch (err) { setMsg(err.message) }
     setBusy(false)
